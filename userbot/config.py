@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     state_dir: str = "state"
     saved_dir: str = "saved"
     log_messages: bool = False
+    anthropic_api_key: str = ""
+    rewrite_model: str = "claude-haiku-4-5"
+    rewrite_timeout: float = 4.0
     workers: int = 8
 
     @property

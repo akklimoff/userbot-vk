@@ -6,12 +6,14 @@ from collections import defaultdict, deque
 from collections.abc import Callable
 from concurrent.futures import Executor, ThreadPoolExecutor
 
+from userbot.antiban import AntiBan, Rewrite
 from userbot.automation import Autopilot
 from userbot.commands import COMMANDS
 from userbot.commands.access import IGNORED
 from userbot.config import Settings
 from userbot.context import TRUSTED_USERS
 from userbot.library import Library, Shelf
+from userbot.rewriter import claude_rewriter
 from userbot.router import Router
 from userbot.store import Store
 from userbot.vk import CHAT_PEER_OFFSET, Incoming, VkClient
@@ -74,16 +76,21 @@ class RateLimit:
 # и команды чужих без лимита задержали бы команды владельца на минуты и привели бы к капче
 class Dispatcher:
     def __init__(self, vk, router: Router, pool: Executor, log_messages: bool,
-                 limit: RateLimit | None = None, backlog: int = STRANGER_BACKLOG):
+                 limit: RateLimit | None = None, backlog: int = STRANGER_BACKLOG, antiban: AntiBan | None = None):
         self._vk = vk
         self._router = router
         self._pool = pool
         self._log_messages = log_messages
         self._limit = limit or RateLimit(STRANGER_COMMANDS_PER_MINUTE)
         self._backlog = threading.BoundedSemaphore(backlog)
+        self._antiban = antiban
 
     def dispatch(self, incoming: Incoming) -> None:
         if self._vk.sent_by_bot(incoming.random_id):
+            return
+        if self._antiban is not None and self._antiban.flags(incoming):
+            self._pool.submit(self._antiban.fix, incoming.message_id)
+        if incoming.edited:
             return
         wanted = self._router.wants(incoming.text, incoming.author, incoming.peer_id)
         if not wanted and not self._log_messages:
@@ -187,9 +194,17 @@ def serve_account(number: int, token: str, settings: Settings, accounts: dict[in
     router = Router(vk, store, COMMANDS, vk.me_id, own_accounts=accounts, pinned=pinned, library=library,
                     admins=frozenset(settings.trusted), shelves=shelves)
     threading.Thread(target=Autopilot(vk, store).run_forever, name=f"autopilot-{number}", daemon=True).start()
+    antiban = AntiBan(vk, store, vk.me_id, lambda word: router.command_for(word) is not None,
+                      model_rewrite(settings))
     log.info("userbot-vk запущен, id=%s", vk.me_id)
     with ThreadPoolExecutor(max_workers=settings.workers, thread_name_prefix=f"account-{number}") as pool:
-        listen_forever(vk, Dispatcher(vk, router, pool, settings.log_messages))
+        listen_forever(vk, Dispatcher(vk, router, pool, settings.log_messages, antiban=antiban))
+
+
+def model_rewrite(settings: Settings) -> Rewrite | None:
+    if not settings.anthropic_api_key:
+        return None
+    return claude_rewriter(settings.anthropic_api_key, settings.rewrite_model, settings.rewrite_timeout).rewrite
 
 
 def run() -> None:

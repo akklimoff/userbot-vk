@@ -57,6 +57,16 @@ class Incoming:
     text: str
     author: int | None
     random_id: int = 0
+    edited: bool = False
+
+
+# у правок vk_api не выставляет from_me, а user_id в беседе — только если событие несёт from
+def to_incoming(event, me_id: int) -> Incoming | None:
+    if event.type not in (VkEventType.MESSAGE_NEW, VkEventType.MESSAGE_EDIT):
+        return None
+    author = me_id if event.from_me else getattr(event, "user_id", None)
+    return Incoming(event.message_id, event.peer_id, getattr(event, "message", "") or "", author,
+                    int(getattr(event, "random_id", 0) or 0), event.type == VkEventType.MESSAGE_EDIT)
 
 
 class VkClient:
@@ -76,10 +86,9 @@ class VkClient:
         if self._longpoll is None:
             self._longpoll = VkLongPoll(self._session)
         for event in self._longpoll.listen():
-            if event.type == VkEventType.MESSAGE_NEW:
-                author = self.me_id if event.from_me else getattr(event, "user_id", None)
-                yield Incoming(event.message_id, event.peer_id, getattr(event, "message", "") or "", author,
-                               int(getattr(event, "random_id", 0) or 0))
+            incoming = to_incoming(event, self.me_id)
+            if incoming is not None:
+                yield incoming
 
     def message(self, message_id: int) -> dict:
         return self._api.messages.getById(message_ids=message_id, v=MESSAGES_API_VERSION)["items"][0]
@@ -103,6 +112,11 @@ class VkClient:
 
     def edit(self, peer_id: int, message_id: int, text: str) -> None:
         self._api.messages.edit(peer_id=peer_id, message_id=message_id, message=text)
+
+    def replace_text(self, peer_id: int, message_id: int, text: str, attachment: str | None = None) -> None:
+        extra = {"attachment": attachment} if attachment else {}
+        self._api.messages.edit(peer_id=peer_id, message_id=message_id, message=text, keep_forward_messages=1,
+                                keep_snippets=1, v=MESSAGES_API_VERSION, **extra)
 
     def delete(self, message_ids: list[int], for_all: bool) -> None:
         self._api.messages.delete(message_ids=message_ids, delete_for_all=int(for_all))

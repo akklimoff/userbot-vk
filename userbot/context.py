@@ -100,9 +100,7 @@ class Context:
         return parts[skip] if len(parts) > skip else ""
 
     def is_command_like(self, text: str | None) -> bool:
-        shown = as_shown(text)
-        words = shown.split()
-        return looks_like_command(shown) or bool(words) and self.triggers_command(words[0].lower())
+        return is_command_like(text, self.triggers_command)
 
     # бот пишет от лица владельца, и long poll вернёт ему же его сообщение как команду владельца
     def post(self, text: str | None = None, peer_id: int | None = None, **params) -> int | None:
@@ -201,6 +199,12 @@ def user_ref(text: str) -> str:
     if mention:
         return mention.group(1)
     return text.lstrip("@")
+
+
+def is_command_like(text: str | None, triggers_command: Callable[[str], bool]) -> bool:
+    shown = as_shown(text)
+    words = shown.split()
+    return looks_like_command(shown) or bool(words) and triggers_command(words[0].lower())
 
 
 # так текст увидит VK после отправки: сущности раскрыты, <br> — перевод строки, невидимые символы (Cf) выброшены;

@@ -8,7 +8,7 @@ class FakeVk:
         self.me_id = OWNER
         self.known = {OWNER: user(OWNER), STRANGER: user(STRANGER), **(users or {})}
         self._history = history or []
-        self.sent, self.edited, self.deleted, self.uploads = [], [], [], []
+        self.sent, self.edited, self.deleted, self.uploads, self.replaced = [], [], [], [], []
         self.own_random_ids = set()
         self.incoming, self.outgoing, self.dead = [], [], []
         self.added, self.removed, self.online = [], [], 0
@@ -23,6 +23,9 @@ class FakeVk:
 
     def edit(self, peer_id, message_id, text):
         self.edited.append((peer_id, message_id, text))
+
+    def replace_text(self, peer_id, message_id, text, attachment=None):
+        self.replaced.append((peer_id, message_id, text, attachment))
 
     def delete(self, message_ids, for_all):
         self.deleted.append((list(message_ids), for_all))
