@@ -22,5 +22,5 @@ COMMANDS = [
     Command(("/онлайн", "/вечныйонлайн", "/online"), partial(switch, key=ETERNAL_ONLINE, title="Вечный онлайн"),
             "вкл/выкл: держать онлайн круглые сутки", Access.TRUSTED, "🟢"),
     Command(("/антибан", "/antiban"), partial(switch, key=ANTIBAN, title="Антибан"),
-            "вкл/выкл: убирать мат из сообщений владельца в беседах", Access.TRUSTED, "🛡️"),
+            "вкл/выкл: убирать мат из сообщений владельца в беседах", Access.OWNER, "🛡️"),
 ]

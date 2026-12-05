@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from userbot.attachments import REATTACHABLE, reattach_ids
 from userbot.censor import clean
-from userbot.context import is_command_like
+from userbot.context import as_shown, is_command_like
 from userbot.store import Store
 from userbot.vk import CHAT_PEER_OFFSET, Incoming
 
@@ -47,7 +47,8 @@ def paraphrase(text: str, by_dictionary: str, rewrite: Rewrite,
         return None
     if len(candidate) > min(2 * len(text) + PARAPHRASE_SLACK, VK_MESSAGE_LIMIT):
         return None
-    if clean(candidate) is not None or command_like(candidate):
+    # VK раскрывает сущности: «&#1073;ля» словарь пропустит, а в беседе это снова мат
+    if clean(candidate) is not None or clean(as_shown(candidate)) is not None or command_like(candidate):
         return None
     return candidate if is_rewrite_of(candidate, text, by_dictionary) else None
 
@@ -79,7 +80,14 @@ class AntiBan:
                 and self._store.get(ANTIBAN, False) and not self._command_like(incoming.text)
                 and clean(incoming.text) is not None)
 
+    # задача уходит в пул, и её исключение иначе осталось бы в непрочитанном future
     def fix(self, message_id: int) -> None:
+        try:
+            self._fix(message_id)
+        except Exception as error:
+            log.warning("Антибан: сбой на сообщении %s (%s)", message_id, type(error).__name__)
+
+    def _fix(self, message_id: int) -> None:
         try:
             message = self._vk.message(message_id)
         except Exception as error:
@@ -95,7 +103,12 @@ class AntiBan:
             log.info("Сообщение %s в %s с вложением, которое правка потеряет, — не исправлено", message_id,
                      message["peer_id"])
             return
-        fixed = (self._rewrite and paraphrase(text, by_dictionary, self._rewrite, self._command_like)) or by_dictionary
+        fixed = by_dictionary
+        if self._rewrite:
+            fixed = paraphrase(text, by_dictionary, self._rewrite, self._command_like) or by_dictionary
+            # модель думает секунды: за это время владелец мог сам исправить сообщение, и его правку затирать нельзя
+            if (self._vk.message(message_id).get("text") or "") != text:
+                return
         if self._command_like(fixed):
             log.warning("Правка сообщения %s в %s похожа на команду и не применена", message_id, message["peer_id"])
             return

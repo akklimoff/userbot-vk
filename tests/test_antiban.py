@@ -239,6 +239,35 @@ def test_strangers_cannot_switch_antiban(router, store):
     assert store.get(ANTIBAN) is None
 
 
+def test_trusted_cannot_switch_antiban(router, store):
+    store.add_to("trusted", STRANGER)
+    router.handle(message("/антибан", from_id=STRANGER))
+    assert store.get(ANTIBAN) is None
+
+
+def test_owner_edit_made_while_the_model_was_thinking_survives(on):
+    vk = ChatVk(own("бля, буду в 7"))
+
+    def slow_model(text):
+        vk.messages[7] = own("буду в 8, а не в 7")
+        return "блин, буду в 7"
+
+    run(vk, on, event(own("бля, буду в 7")), rewrite=slow_model)
+    assert vk.replaced == []
+
+
+def test_model_answer_hiding_obscenity_in_entities_falls_back_to_the_dictionary(on):
+    vk = ChatVk(own("бля, опоздаю"))
+    run(vk, on, event(own("бля, опоздаю")), rewrite=lambda text: "&#1073;ля, опоздаю")
+    assert vk.replaced == [(CHAT, 7, "блин, опоздаю", None)]
+
+
+def test_unexpected_failure_is_logged_without_text(on, caplog):
+    vk = ChatVk(own("секретное блять слово", attachments=[{"type": "photo"}]))
+    run(vk, on, event(own("секретное блять слово")))
+    assert vk.replaced == [] and "KeyError" in caplog.text and "секретное" not in caplog.text
+
+
 def test_antiban_is_in_help():
     assert "/антибан" in help_text(COMMANDS, Access.TRUSTED)
 
