@@ -23,6 +23,10 @@ def test_vk_api_only_in_vk_module():
     assert modules_importing("vk_api") == {"userbot/vk.py"}
 
 
+def test_anthropic_only_in_rewriter_module():
+    assert modules_importing("anthropic") == {"userbot/rewriter.py"}
+
+
 def test_no_external_processes():
     assert modules_importing("subprocess") == set()
 

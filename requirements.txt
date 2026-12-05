@@ -1,3 +1,4 @@
 vk_api==11.10.1
 pydantic-settings==2.16.0
 requests==2.34.2
+anthropic==2.17.0
