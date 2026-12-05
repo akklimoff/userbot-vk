@@ -25,6 +25,7 @@ ROOTS = {
     r"г[ао]ндон": "чудак",
     r"шлюх": "зараза",
     r"залуп": "ерунда",
+    r"трах[ан]": "любить",
 }
 
 REPLACEMENTS = frozenset({*EXACT_FORMS.values(), *MASKED_ONLY_FORMS.values(), *ROOTS.values()})
@@ -34,7 +35,7 @@ _REPEATS = re.compile(r"([^\W\d_])\1+")
 _CYRILLIC = re.compile(r"[а-яё]", re.IGNORECASE)
 _MASK_RUN = re.compile(rf"[{re.escape(MASKS)}]+")
 _MASK_PARTS = re.compile(rf"([{re.escape(MASKS)}]+)")
-_HARMLESS = re.compile(rf"{PREFIXES}себ|(?:на)?сухую$")
+_HARMLESS = re.compile(rf"{PREFIXES}себ|(?:на)?сухую$|{PREFIXES}страх")
 
 
 def _normalize(word: str) -> str:
